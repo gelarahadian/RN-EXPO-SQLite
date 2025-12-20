@@ -22,6 +22,7 @@ export default function TodoList() {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [text, setText] = useState("");
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [filter, setFilter] = useState<"ALL" | "DONE" | "UNDONE">("ALL");
 
   useEffect(() => {
     (async () => {
@@ -34,8 +35,8 @@ export default function TodoList() {
     })();
   }, []);
 
-  async function reload() {
-    const data = await getTodos();
+  async function reload(currentFilter = filter) {
+    const data = await getTodos(currentFilter);
     setTodos(data);
   }
 
@@ -57,10 +58,13 @@ export default function TodoList() {
 
   async function handleToggle(item: Todo) {
     try {
-      await updateTodo(item.id!, { done: item.done ? 0 : 1 });
-      if (item.done === 0) {
-        await updateTodo(item.id!, { finished_at: new Date() });
-      }
+      const isDone = item.done === 1;
+
+      await updateTodo(item.id!, {
+        done: isDone ? 0 : 1,
+        finished_at: isDone ? null : new Date().toISOString(),
+      });
+
       await reload();
     } catch (e) {
       console.error(e);
@@ -100,6 +104,11 @@ export default function TodoList() {
           <Text style={[styles.itemText, item.done ? styles.doneText : null]}>
             {item.text}
           </Text>
+          {item.done === 1 && item.finished_at && (
+            <Text style={styles.finishedText}>
+              Finished: {new Date(item.finished_at).toLocaleString()}
+            </Text>
+          )}
         </TouchableOpacity>
         <Button title="Edit" onPress={() => startEdit(item)} />
         <View style={{ width: 8 }} />
@@ -128,6 +137,32 @@ export default function TodoList() {
         />
       </View>
 
+      <View style={styles.filterRow}>
+        <Button
+          title="All"
+          onPress={() => {
+            setFilter("ALL");
+            reload("ALL");
+          }}
+        />
+        <View style={{ width: 8 }} />
+        <Button
+          title="Done"
+          onPress={() => {
+            setFilter("DONE");
+            reload("DONE");
+          }}
+        />
+        <View style={{ width: 8 }} />
+        <Button
+          title="Undone"
+          onPress={() => {
+            setFilter("UNDONE");
+            reload("UNDONE");
+          }}
+        />
+      </View>
+
       <FlatList
         data={todos}
         keyExtractor={(i) => String(i.id)}
@@ -144,8 +179,24 @@ const styles = StyleSheet.create({
   container: { flex: 1, padding: 16 },
   title: { fontSize: 20, fontWeight: "600", marginBottom: 12 },
   inputRow: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
-  input: { flex: 1, borderWidth: 1, borderColor: "#ddd", padding: 8, marginRight: 8, borderRadius: 6 },
+  input: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: "#ddd",
+    padding: 8,
+    marginRight: 8,
+    borderRadius: 6,
+  },
   itemRow: { flexDirection: "row", alignItems: "center", paddingVertical: 8 },
   itemText: { fontSize: 16 },
   doneText: { textDecorationLine: "line-through", color: "#999" },
+  filterRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    marginBottom: 12,
+  },
+  finishedText: {
+    fontSize: 12,
+    color: "#777",
+  },
 });

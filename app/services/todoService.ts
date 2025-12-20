@@ -13,7 +13,7 @@ export type Todo = {
   id?: number;
   text: string;
   done: number;
-  finished_at?: Date;
+  finished_at?: string | null;
   created_at?: string;
 };
 
@@ -22,27 +22,29 @@ export async function initDB(): Promise<void> {
   const db = await getDB();
 
   await db.execAsync(`
-    DROP TABLE IF EXISTS todos;
-  `);
-
-  await db.execAsync(`
     CREATE TABLE IF NOT EXISTS todos (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       text TEXT NOT NULL,
       done INTEGER NOT NULL DEFAULT 0,
-      finished_at DATETIME,
-      created_at DATETIME DEFAULT (datetime('now'))
+      finished_at TEXT,
+      created_at TEXT DEFAULT (datetime('now'))
     );
   `);
 }
 
-/** Get all todos */
-export async function getTodos(): Promise<Todo[]> {
+/** Get todos (optional filter) */
+export async function getTodos(
+  status: "ALL" | "DONE" | "UNDONE" = "ALL"
+): Promise<Todo[]> {
   const db = await getDB();
-  const rows = await db.getAllAsync<Todo>(
-    "SELECT * FROM todos ORDER BY id DESC;"
-  );
-  return rows;
+
+  let query = "SELECT * FROM todos";
+  if (status === "DONE") query += " WHERE done = 1";
+  if (status === "UNDONE") query += " WHERE done = 0";
+
+  query += " ORDER BY id DESC;";
+
+  return await db.getAllAsync<Todo>(query);
 }
 
 /** Insert todo */
@@ -60,7 +62,7 @@ export async function addTodo(text: string): Promise<number> {
 /** Update todo */
 export async function updateTodo(
   id: number,
-  fields: { text?: string; done?: number; finished_at?: Date }
+  fields: { text?: string; done?: number; finished_at?: string | null }
 ): Promise<void> {
   const db = await getDB();
 
@@ -97,11 +99,3 @@ export async function deleteTodo(id: number): Promise<void> {
   const db = await getDB();
   await db.runAsync("DELETE FROM todos WHERE id = ?;", [id]);
 }
-
-export default {
-  initDB,
-  getTodos,
-  addTodo,
-  updateTodo,
-  deleteTodo,
-};
